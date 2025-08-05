@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>卡密验证 - 网络验证系统</title>
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入自定义样式 -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="container navbar-content">
+            <a href="index.html" class="logo">
+                <i class="fa fa-shield"></i>
+                网络验证系统
+            </a>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link active">卡密验证</a>
+                <a href="login.html" class="nav-link">管理员登录</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <div class="container">
+            <div class="max-w-md mx-auto">
+                <div class="page-header">
+                    <h1 class="page-title">软件下载验证</h1>
+                    <p class="page-description">请输入您的卡密以获取下载链接</p>
+                </div>
+                
+                <div class="card">
+                    <form id="validationForm" class="form-group">
+                        <div>
+                            <label for="licenseKey" class="form-label">卡密</label>
+                            <div class="flex items-center">
+                                <i class="fa fa-key text-gray-400 mr-2"></i>
+                                <input type="text" id="licenseKey" class="form-input" 
+                                    placeholder="请输入卡密" required>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-full mt-4">
+                            <i class="fa fa-check"></i> 验证并获取下载链接
+                        </button>
+                    </form>
+                    
+                    <div id="errorMessage" class="text-danger text-center mt-4 hidden">
+                        <i class="fa fa-exclamation-circle"></i>
+                        <span id="errorText">无效的卡密，请重新输入</span>
+                    </div>
+                    
+                    <!-- 下载区域 -->
+                    <div id="downloadSection" class="mt-6 pt-6 border-t border-gray-200 hidden">
+                        <h3 id="softwareName" class="text-center font-semibold text-lg mb-4"></h3>
+                        <p id="licenseInfo" class="text-center text-gray-500 text-sm mb-4"></p>
+                        
+                        <div id="singleDownload" class="hidden">
+                            <a id="singleDownloadLink" href="#" target="_blank" class="btn btn-secondary w-full">
+                                <i class="fa fa-download"></i> 点击下载软件
+                            </a>
+                        </div>
+                        
+                        <div id="multipleDownload" class="hidden">
+                            <p class="text-center text-sm text-gray-500 mb-3">
+                                该软件分为多个分卷，请下载所有分卷后解压
+                            </p>
+                            <div id="multipleDownloadLinks" class="gap-2 flex flex-col">
+                                <!-- 分卷下载链接将动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示弹窗 -->
+    <div id="toast" class="toast">
+        <i class="fa fa-check-circle"></i>
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- 引入脚本 -->
+    <script src="script.js"></script>
+    <script>
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 绑定表单提交事件
+            document.getElementById('validationForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const licenseKey = document.getElementById('licenseKey').value.trim();
+                
+                // 重置UI状态
+                document.getElementById('errorMessage').classList.add('hidden');
+                document.getElementById('downloadSection').classList.add('hidden');
+                document.getElementById('singleDownload').classList.add('hidden');
+                document.getElementById('multipleDownload').classList.add('hidden');
+                
+                if (!licenseKey) {
+                    showError('请输入卡密');
+                    return;
+                }
+                
+                // 调用API验证卡密
+                const response = await apiRequest('/api/validate-license', 'POST', {
+                    key: licenseKey
+                });
+                
+                if (response.success) {
+                    const { software, licenseKey: licenseData } = response.data;
+                    
+                    // 显示软件名称和卡密信息
+                    document.getElementById('softwareName').textContent = software.name;
+                    document.getElementById('licenseInfo').textContent = 
+                        `卡密有效期至: ${formatDate(licenseData.expiryDate)}`;
+                    
+                    // 根据软件类型显示不同的下载区域
+                    if (software.type === 'single') {
+                        document.getElementById('singleDownloadLink').href = software.downloadLinks[0];
+                        document.getElementById('singleDownload').classList.remove('hidden');
+                    } else {
+                        const linksContainer = document.getElementById('multipleDownloadLinks');
+                        linksContainer.innerHTML = '';
+                        
+                        software.downloadLinks.forEach((link, index) => {
+                            const a = document.createElement('a');
+                            a.href = link;
+                            a.target = '_blank';
+                            a.className = 'btn btn-secondary';
+                            a.innerHTML = `<i class="fa fa-download"></i> 下载分卷 ${index + 1}`;
+                            linksContainer.appendChild(a);
+                        });
+                        
+                        document.getElementById('multipleDownload').classList.remove('hidden');
+                    }
+                    
+                    document.getElementById('downloadSection').classList.remove('hidden');
+                    showToast('卡密验证成功');
+                } else {
+                    showError(response.message || '卡密验证失败');
+                }
+            });
+        });
+        
+        // 显示错误信息
+        function showError(message) {
+            const errorElement = document.getElementById('errorMessage');
+            const errorTextElement = document.getElementById('errorText');
+            
+            errorTextElement.textContent = message;
+            errorElement.classList.remove('hidden');
+            
+            // 添加抖动动画
+            document.getElementById('validationForm').classList.add('shake');
+            setTimeout(() => {
+                document.getElementById('validationForm').classList.remove('shake');
+            }, 500);
+        }
+    </script>
+</body>
+</html>

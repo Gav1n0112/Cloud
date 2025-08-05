@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员登录 - 网络验证系统</title>
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入自定义样式 -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="container navbar-content">
+            <a href="index.html" class="logo">
+                <i class="fa fa-shield"></i>
+                网络验证系统
+            </a>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link">卡密验证</a>
+                <a href="login.html" class="nav-link active">管理员登录</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <div class="container">
+            <div class="max-w-md mx-auto">
+                <div class="page-header">
+                    <h1 class="page-title">管理员登录</h1>
+                    <p class="page-description">请输入账号密码以访问管理功能</p>
+                </div>
+                
+                <div class="card">
+                    <form id="loginForm" class="form-group">
+                        <div>
+                            <label for="username" class="form-label">用户名</label>
+                            <div class="flex items-center">
+                                <i class="fa fa-user text-gray-400 mr-2"></i>
+                                <input type="text" id="username" class="form-input" 
+                                    placeholder="请输入用户名" required>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="password" class="form-label">密码</label>
+                            <div class="flex items-center">
+                                <i class="fa fa-lock text-gray-400 mr-2"></i>
+                                <input type="password" id="password" class="form-input" 
+                                    placeholder="请输入密码" required>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-full mt-4">
+                            <i class="fa fa-sign-in"></i> 登录
+                        </button>
+                    </form>
+                    
+                    <div id="loginError" class="text-danger text-center mt-4 hidden">
+                        <i class="fa fa-exclamation-circle"></i> 用户名或密码错误
+                    </div>
+                </div>
+                
+                <div class="text-center text-gray-500 text-sm mt-4">
+                    <p>默认账号：admin，默认密码：admin123</p>
+                    <p class="mt-1">请在生产环境中修改默认密码</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示弹窗 -->
+    <div id="toast" class="toast">
+        <i class="fa fa-check-circle"></i>
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- 引入脚本 -->
+    <script src="script.js"></script>
+    <script>
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 检查是否已登录，如果是则跳转到管理页面
+            checkAuth();
+            
+            // 绑定表单提交事件
+            document.getElementById('loginForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const username = document.getElementById('username').value.trim();
+                const password = document.getElementById('password').value.trim();
+                
+                // 简单验证
+                if (!username || !password) {
+                    showError();
+                    return;
+                }
+                
+                // 调用登录API
+                const response = await apiRequest('/api/login', 'POST', {
+                    username,
+                    password
+                });
+                
+                if (response.success && response.token) {
+                    // 登录成功，保存令牌并跳转
+                    setAuthenticated(response.token);
+                    showToast('登录成功，正在跳转...');
+                    
+                    setTimeout(() => {
+                        window.location.href = 'admin.html';
+                    }, 1000);
+                } else {
+                    // 登录失败
+                    showError(response.message || '登录失败');
+                }
+            });
+        });
+        
+        // 显示错误信息
+        function showError() {
+            const errorElement = document.getElementById('loginError');
+            errorElement.classList.remove('hidden');
+            
+            // 添加抖动动画
+            document.getElementById('loginForm').classList.add('shake');
+            setTimeout(() => {
+                document.getElementById('loginForm').classList.remove('shake');
+            }, 500);
+        }
+    </script>
+</body>
+</html>
